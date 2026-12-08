@@ -235,15 +235,35 @@ def forbidden(source: str) -> str | None:
 #: first checked (no report read as "nothing used") and refused for ever by
 #: `recheck` ("no axioms report"), so a decision proved with no axioms could
 #: never be re-verified from the store.
+_REPORT_START = re.compile(
+    r"'([\w.]+)' (?:depends on axioms:|does not depend on any axioms)")
 _REPORT = re.compile(
-    r"'([\w.]+)' (?:depends on axioms: \[(.*?)\]|does not depend on any axioms)",
-    re.S)
+    r"^'([\w.]+)' (?:depends on axioms: \[([^\[\]]*)\]|does not depend on any axioms)[ \t]*\r?$",
+    re.M)
 
 
 def axiom_reports(log: str) -> list[tuple[str, set[str]]]:
-    """Every axioms report in a Lean log, as (theorem, axioms used)."""
-    return [(name, {a.strip() for a in (group or "").split(",") if a.strip()})
-            for name, group in _REPORT.findall(log)]
+    """Parse complete reports; malformed report-like text fails closed.
+
+    Count starts independently of complete matches so an incomplete or
+    unanchored report cannot disappear beside an otherwise valid report.
+    An explicit axiom-free report is distinct from an empty axiom list.
+    """
+    starts = list(_REPORT_START.finditer(log))
+    matches = list(_REPORT.finditer(log))
+    if [m.start() for m in starts] != [m.start() for m in matches]:
+        return []
+    reports = []
+    for match in matches:
+        name, group = match.groups()
+        entries = [] if group is None else [a.strip() for a in group.split(",")]
+        if (group is not None and
+                (not entries or any(not a or any(c.isspace() for c in a)
+                                    for a in entries)
+                 or len(entries) != len(set(entries)))):
+            return []
+        reports.append((name, set(entries)))
+    return reports
 
 
 class BuildFailed(Exception):
