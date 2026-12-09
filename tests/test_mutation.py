@@ -209,8 +209,10 @@ MUTANTS: list[Mutant] = [
         id="k.report-spelling",
         capability="an axiom-free proof is read as having no report at all",
         path="attest/kernel.py", suite=KERNEL,
-        old=r"""    r"'([\w.]+)' (?:depends on axioms: \[(.*?)\]|does not depend on any axioms)",""",
-        new=r"""    r"'([\w.]+)' (?:depends on axioms: \[(.*?)\])",""",
+        # Remove the explicit axiom-free spelling from the complete-report
+        # grammar while retaining start detection: the report must be refused.
+        old=r"""    r"^'([\w.]+)' (?:depends on axioms: \[([^\[\]]*)\]|does not depend on any axioms)[ \t]*\r?$",""",
+        new=r"""    r"^'([\w.]+)' (?:depends on axioms: \[([^\[\]]*)\])[ \t]*\r?$",""",
     ),
 
     # ── what may appear in a Lean file at all ─────────────────────────

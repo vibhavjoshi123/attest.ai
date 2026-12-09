@@ -44,7 +44,7 @@ RAN: list[str] = []
 #: how many checks a complete run makes. Asserted at the end: an exception
 #: part way through skips everything after it, and a self-reported total
 #: would still print "all passed".
-EXPECTED = 81
+EXPECTED = 105
 
 
 def check(condition: bool, label: str) -> None:
@@ -429,6 +429,33 @@ def main() -> int:
         check(lake.builds == 0 and lake.lean_runs == 1,
               "the recheck path runs Lean once and builds nothing itself "
               "(materialize already built; runner.py sets _built_at)")
+
+        # Malformed reports must not be normalized into accepted evidence.
+        for label, log in (
+                ("empty entry", f"'{THM}' depends on axioms: [propext,, Quot.sound]"),
+                ("repeated axiom", f"'{THM}' depends on axioms: [propext, propext]"),
+                ("empty brackets", f"'{THM}' depends on axioms: []"),
+                ("unanchored", "prefix " + axioms_line(THM)),
+                ("trailing text", axioms_line(THM).rstrip() + " trailing text"),
+                ("mixed unanchored before", "prefix " + axioms_line(THM) + axioms_line(THM)),
+                ("mixed unanchored after", axioms_line(THM) + "prefix " + axioms_line(THM)),
+                ("incomplete before", f"'{THM}' depends on axioms: [\n" + axioms_line(THM)),
+                ("incomplete after", axioms_line(THM) + f"'{THM}' depends on axioms: ["),
+        ):
+            got, _ = verdict(tmp, ScriptedLake(log))
+            check(not got.accepted, f"initial verification rejects {label}")
+            got = recheck(ScriptedLake(log.replace(THM, QUAL)), qualified=QUAL)
+            check(not got.accepted, f"stored verification rejects {label}")
+
+        for label, log in (
+                ("multiline", f"'{THM}' depends on axioms: [propext,\n Quot.sound]\n"),
+                ("CRLF", axioms_line(THM, "propext").replace("\n", "\r\n")),
+                ("explicit axiom-free", axioms_line(THM)),
+        ):
+            got, _ = verdict(tmp, ScriptedLake(log))
+            check(got.accepted, f"initial verification accepts {label}")
+            got = recheck(ScriptedLake(log.replace(THM, QUAL)), qualified=QUAL)
+            check(got.accepted, f"stored verification accepts {label}")
 
     if len(RAN) != EXPECTED:
         FAILURES.append(f"{len(RAN)} checks ran, not {EXPECTED}: a block "
