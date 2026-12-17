@@ -18,6 +18,8 @@ The only component that has to be trusted completely is Lean's kernel — about
 For why the work is split across two systems, in terms of what each one
 actually does internally, see [docs/WHY_TWO_SYSTEMS.md](docs/WHY_TWO_SYSTEMS.md).
 
+Results of record, with what each number rests on, are in [results/](results/README.md).
+
 ## What is in this repository
 
 The core, `attest/`, contains nothing about any particular subject matter: a
